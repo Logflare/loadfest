@@ -18,4 +18,4 @@ config :loadfest,
     # "loadfest.test.10"
   ]
 
-# max_rps: 40
+# Cap successful requests per second with LOADFEST_MAX_RPS (see README).

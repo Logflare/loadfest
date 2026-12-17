@@ -3,7 +3,7 @@ defmodule Loadfest.Pipeline do
 
   alias Broadway.Message
   require Logger
-  @max_rps Application.get_env(:loadfest, :max_rps, 100_000)
+  @default_max_rps 100_000
   @valid_fixture_sources Loadfest.Fixtures.sources()
   defmodule Producer do
     use GenStage
@@ -70,7 +70,8 @@ defmodule Loadfest.Pipeline do
 
     rps = Loadfest.Counter.requests()
 
-    if rps < @max_rps do
+    # Read per message, not at compile time, so LOADFEST_MAX_RPS in config/runtime.exs takes effect.
+    if rps < Application.get_env(:loadfest, :max_rps, @default_max_rps) do
       request = Loadfest.Client.send(name, body)
 
       if request.status == 200 do
@@ -80,6 +81,10 @@ defmodule Loadfest.Pipeline do
       if request.status >= 400 do
         Logger.warning("#{request.status} | #{inspect(request.body)}")
       end
+    else
+      # Over the ceiling for this second. Without a pause the worker spins on the counter until the
+      # next window, burning the CPU the ceiling is meant to save.
+      Process.sleep(10)
     end
 
     message
