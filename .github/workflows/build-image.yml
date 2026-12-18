@@ -107,6 +107,19 @@ jobs:
           docker buildx imagetools create -t ghcr.io/logflare/loadfest:$SHA \
             $(printf 'ghcr.io/logflare/loadfest@sha256:%s ' *)
 
+      # Fails the run before `latest` moves if an architecture is missing. A `latest` that one of the
+      # cluster's architectures cannot pull leaves new pods in ImagePullBackOff.
+      - name: Check the image has both architectures
+        env:
+          SHA: ${{ needs.settings.outputs.sha }}
+        run: |
+          platforms="$(docker buildx imagetools inspect ghcr.io/logflare/loadfest:$SHA --raw \
+            | jq -r '.manifests[].platform | select(.) | "\(.os)/\(.architecture)"' | sort)"
+          echo "$platforms"
+          for want in linux/amd64 linux/arm64; do
+            echo "$platforms" | grep -qx "$want" || { echo "::error::image is missing $want"; exit 1; }
+          done
+
       - name: Tag latest
         if: needs.settings.outputs.push_latest == 'true'
         env:
